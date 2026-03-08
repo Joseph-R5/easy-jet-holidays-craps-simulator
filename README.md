@@ -1,36 +1,242 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# EasyJet Holidays Craps Simulation
 
-## Getting Started
+Created by **Joseph Rullan**
 
-First, run the development server:
+LinkedIn:  
+https://linkedin.com/in/josephrullan
+
+This project is a web application that simulates a configurable number of **Craps games** and displays statistics such as win rate, roll distribution, and game outcomes.
+
+---
+
+# Table of Contents
+
+- [How to Play Craps](#how-to-play-craps)
+- [Tech Stack](#tech-stack)
+- [Features](#features)
+- [Demo](#demo)
+- [How to Run the Application](#how-to-run-the-application)
+  - [Running with Docker](#running-with-docker)
+  - [Running Locally](#running-locally)
+- [Architecture Overview](#architecture-overview)
+- [Implementation Details](#implementation-details)
+  - [Simulation Logic](#simulation-logic)
+  - [Worker Threads for Performance](#worker-threads-for-performance)
+  - [Timeout Protection](#timeout-protection)
+- [Accessibility](#accessibility)
+- [Tests](#tests)
+  - [Running Unit Tests](#running-unit-tests)
+  - [Load Tests](#load-tests)
+
+---
+
+# How to Play Craps
+
+Each game the **shooter rolls two dice**.
+
+- If the dice total **2, 3, or 12**, the shooter **loses immediately**.
+- If the dice total **7 or 11**, the shooter **wins immediately**.
+- If the dice total **4, 5, 6, 8, 9, or 10**, that value becomes the **point**.
+
+The shooter then continues rolling until:
+
+- The **point is rolled again → win**
+- A **7 is rolled → loss**
+
+---
+
+# Tech Stack
+
+This project uses:
+
+- **Next.js**
+- **TypeScript**
+- **Tailwind CSS**
+- **Lucide React**
+- **Node.js Worker Threads**
+- **Jest**
+- **K6**
+
+---
+
+# Features
+
+- Responsive and accessible UI
+- Graceful loading and error states
+- Support for large simulations using worker threads
+- Timeout protection for long-running simulations
+
+![Successful simulation](public/images/assets/screenshots/happypath.png)
+![Error state](public/images/assets/screenshots/unhappypath.png)
+
+---
+
+# Demo
+
+Demo video of the Craps simulator:
+
+[Watch Demo](public/images/assets/screenshots/crapsdemo.mp4)
+
+---
+
+# How to Run the Application
+
+## Running with Docker
+
+The application can also be run using Docker.
+
+### Build the Docker Image
+
+```bash
+docker build -t craps-simulator .
+```
+
+### Run the Container
+
+```bash
+docker run -p 3000:3000 craps-simulator
+```
+
+The application will then be available at:
+
+```
+http://localhost:3000
+```
+
+---
+
+## Running Locally
+
+This project requires **Node.js 20.19.0 or newer**.
+
+If you use `nvm`, you can automatically switch to the correct version:
+
+```bash
+nvm use
+```
+
+Install dependencies:
+
+```bash
+npm install
+```
+
+Run the development server:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Then open the application in your browser:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```
+http://localhost:3000
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+---
 
-## Learn More
+# Architecture Overview
 
-To learn more about Next.js, take a look at the following resources:
+The application consists of three main components:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- A **Next.js frontend** that allows users to configure and run simulations
+- A **Next.js API route** responsible for orchestrating simulation requests
+- A **Node.js Worker Thread** that performs the CPU-intensive simulation
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+The worker thread isolates the simulation from the main event loop, ensuring the server remains responsive even when large simulations are executed.
 
-## Deploy on Vercel
+---
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+# Implementation Details
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Simulation Logic
+
+The simulation follows the Craps rules described above.
+
+For each game, the dice are rolled until either:
+
+- The player **wins by rolling the point**
+- The player **loses by rolling a 7**
+
+Each roll is recorded so the simulator can compute:
+
+- roll distribution
+- win/loss outcomes
+- statistical aggregates across all games
+
+---
+
+## Worker Threads for Performance
+
+Simulating a large number of games is **CPU-intensive** and could block the main server thread if executed directly within the API route.
+
+To prevent this:
+
+- The simulation runs inside a **Node.js Worker Thread**
+- The API route spawns a worker thread to execute the simulation
+- The main request thread remains responsive while the worker performs the computation
+
+This architecture allows the application to handle large simulations without freezing the server or degrading user experience.
+
+---
+
+## Timeout Protection
+
+Large simulations could potentially run for an extended period of time.
+
+To protect the server and maintain a good user experience:
+
+- Worker threads are automatically **terminated after 3 seconds**
+- If the timeout is reached, the API returns an error response
+- The UI displays a clear message prompting the user to try a smaller number of games
+
+This prevents extremely large simulations from consuming excessive CPU resources and degrading server responsiveness.
+
+---
+
+# Accessibility
+
+Accessibility considerations included:
+
+- Semantic HTML for structured content
+- Screen reader labels for form inputs
+- Accessible error messaging
+- Disabled states during loading
+- Responsive layouts for smaller devices
+
+---
+
+# Tests
+
+## Running Unit Tests
+
+```bash
+npm test
+```
+
+---
+
+## Load Tests
+
+Because the simulation endpoint is CPU-intensive, basic load testing was performed using **k6** to evaluate behaviour under different request patterns.
+
+Load tests simulate multiple scenarios:
+
+- Small simulations to validate fast response paths
+- Medium simulations to simulate normal usage
+- Large simulations to ensure timeout protection works correctly
+- Mixed workloads with concurrent users
+
+### Running the Load Tests
+
+Ensure the application is running locally:
+
+```bash
+npm run dev
+```
+
+Then run the load test in a separate terminal:
+
+```bash
+k6 run performance/craps-load-test.js
+```
