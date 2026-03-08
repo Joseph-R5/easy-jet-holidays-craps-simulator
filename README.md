@@ -27,6 +27,7 @@ This project is a web application that simulates a configurable number of **Crap
 - [Tests](#tests)
   - [Running Unit Tests](#running-unit-tests)
   - [Load Tests](#load-tests)
+  - [Load Test Results](#load-test-results)
 
 ---
 
@@ -240,3 +241,54 @@ Then run the load test in a separate terminal:
 ```bash
 k6 run performance/craps-load-test.js
 ```
+
+---
+
+## Load Test Results
+
+Load testing was executed using **k6** against the simulation endpoint.
+
+Test scenarios included:
+
+- **Small simulations** (10 games)
+- **Medium simulations** (100,000 games)
+- **Large simulations** (100,000,000 games – designed to trigger timeout protection)
+- **Mixed workloads** with concurrent users
+
+### Performance Metrics
+
+| Metric                   | Result     |
+| ------------------------ | ---------- |
+| Average request duration | **518ms**  |
+| Median request duration  | **47.9ms** |
+| Minimum request duration | **15ms**   |
+| Maximum request duration | **3.01s**  |
+| 95th percentile latency  | **3s**     |
+
+Successful responses returned significantly faster:
+
+| Metric                      | Result      |
+| --------------------------- | ----------- |
+| Average successful response | **59.97ms** |
+| Median successful response  | **46.5ms**  |
+| 95th percentile             | **61.29ms** |
+
+### Timeout Behaviour
+
+| Metric          | Result                           |
+| --------------- | -------------------------------- |
+| Failed requests | **15.55%**                       |
+| Cause           | Worker thread timeout protection |
+
+Large simulation requests intentionally exceeded the **3-second worker timeout**, causing those requests to fail as expected. This confirms that the safeguard successfully prevents excessive CPU consumption.
+
+---
+
+### Summary
+
+The load tests demonstrate:
+
+- Fast response times for realistic simulation sizes
+- Stable behaviour under concurrent workloads
+- Correct enforcement of worker thread timeout protection
+- Consistent API responses across all tested scenarios
